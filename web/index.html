@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virginia Legislative Tracker</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="data.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header class="mast"><div class="mast-inner"><div class="brand"><div class="mark" aria-hidden="true">VA</div><div><p class="eyebrow">VIRGINIA GENERAL ASSEMBLY</p><h1>Legislative Tracker</h1></div></div><div class="header-meta"><span id="session">Session</span><span id="stamp">Loading records…</span></div></div></header>
+<nav aria-label="Dashboard views"><div class="nav-inner"><button type="button" class="nav active" data-view="bills" aria-selected="true">Bill explorer</button><button type="button" class="nav" data-view="committees" aria-selected="false">Committees &amp; members</button><button type="button" class="nav" data-view="changes" aria-selected="false">Change log</button><button type="button" class="nav" data-view="health" aria-selected="false">Data &amp; methodology</button></div></nav>
+<main>
+<p id="alert" class="alert" role="status" hidden></p>
+<section id="summary" class="metrics" aria-label="Session indicators"></section>
+<section id="bills" class="view">
+<div class="section-heading"><div><h2>Bill explorer</h2><p>Search the legislative inventory, screen policy relevance, and inspect the official record.</p></div><div class="downloads"><a href="bill-index.csv" download>Export bill index <span aria-hidden="true">↓</span></a><a href="legislative-data.json" download>Data (JSON) <span aria-hidden="true">↓</span></a></div></div>
+<div class="filter-panel">
+<label class="search">Search bills, patrons, committees <input id="query" type="search" placeholder="e.g. interconnection, HB 123, patron…"></label>
+<label>Policy area <select id="topic"><option value="">All policy areas</option></select></label>
+<label>Minimum relevance <select id="threshold"><option value="0">All scores</option><option value="40">40 and above</option><option value="55" selected>55 and above</option><option value="70">70 and above</option><option value="90">90 and above</option></select></label>
+<label>Standing committee <select id="committee"><option value="">All committees</option></select></label>
+<label>Subcommittee <select id="subcommittee"><option value="">All subcommittees</option></select></label>
+<label>Patron / sponsor <select id="sponsor"><option value="">All members</option></select></label>
+<label>Change <select id="change"><option value="">All activity</option><option>New bill</option><option>Text / amendment / summary changed</option><option>Legislative activity</option><option>Baseline</option><option>Unchanged</option></select></label>
+<label>Status <select id="status"><option value="">All statuses</option></select></label>
+<label>Session origin <select id="origin"><option value="">All records</option><option value="current">Without carryover flag</option><option value="carryover">LIS carryovers</option></select></label>
+</div>
+<div class="table-toolbar"><p id="result-count" aria-live="polite"></p><label>Sort <select id="sort"><option value="score">Highest relevance</option><option value="introduced">Newest introduction</option><option value="action">Latest legislative action</option><option value="id">Bill number</option></select></label><button type="button" id="reset" class="secondary">Reset filters</button></div>
+<div class="table-wrap"><table><thead><tr><th>Bill / patron</th><th>Title / policy area</th><th>Policy relevance</th><th>Standing committee / subcommittee</th><th>Latest action</th><th>Text &amp; activity</th></tr></thead><tbody id="bill-rows"></tbody></table></div>
+<div class="pagination"><button type="button" id="prev" class="secondary">Previous</button><span id="page-status"></span><button type="button" id="next" class="secondary">Next</button></div>
+</section>
+<section id="committees" class="view" hidden><div class="section-heading"><div><h2>Committee directory</h2><p>Current LIS rosters; recorded referrals and docket appearances are shown separately.</p></div></div><div id="committee-cards" class="committee-grid"></div></section>
+<section id="changes" class="view" hidden><div class="section-heading"><div><h2>Change log</h2><p>Changes detected since the first successful snapshot; baseline records are not classified as new introductions.</p></div></div><div class="table-wrap"><table><thead><tr><th>Detected (UTC)</th><th>Bill</th><th>Change</th><th>Previous / current version</th><th>New amendment IDs</th></tr></thead><tbody id="change-rows"></tbody></table></div><p id="empty-changes" class="empty" hidden>No changes detected yet. The first successful run establishes the baseline.</p></section>
+<section id="health" class="view" hidden><div class="section-heading"><div><h2>Data and methodology</h2><p>Coverage, source availability and scoring assumptions.</p></div></div><div class="info-grid"><article class="panel"><h3>Screening coverage</h3><dl id="coverage"></dl></article><article class="panel"><h3>Policy rubric</h3><div id="rubric-list"></div></article></div><article class="panel"><h3>Official LIS feeds</h3><p>Source CSV files remain available from <a href="https://lis.virginia.gov/data-files" target="_blank" rel="noopener">LIS Data Files</a>. This dashboard publishes normalized records, not the original feeds.</p><div class="table-wrap"><table><thead><tr><th>Feed</th><th>Availability</th><th>Rows</th><th>Source</th></tr></thead><tbody id="feeds"></tbody></table></div></article><article class="panel"><h3>Important distinctions</h3><ul><li>Keyword relevance is a provisional screening signal, not a probability of alignment, a position for or against a bill, or an endorsement.</li><li>Semantic assessments, if enabled, cite the available LIS summary and report uncertainty. The summary may lag the current text version.</li><li>Standing committee fields reflect the last recorded referral, not necessarily the committee currently considering a bill. Subcommittee assignments from history are explicitly historical; docket appearances are separate.</li><li>Amendment IDs and recorded actions identify changes; full amendment and substitute text must be reviewed at LIS. A missing docket feed does not mean there are no scheduled hearings.</li></ul></article></section>
+</main>
+<dialog id="bill-dialog"><div class="detail-header"><div><p class="eyebrow" id="detail-bill"></p><h2 id="detail-title"></h2></div><button class="close" id="close-dialog" aria-label="Close details">×</button></div><div id="detail-body"></div></dialog>
+<footer>Independent research tool. Official legislative data attributed to <a href="https://lis.virginia.gov/" target="_blank" rel="noopener">Virginia LIS</a>. Confirm current bill text and legislative schedules at the official source.</footer>
+</body>
+</html>

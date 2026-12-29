@@ -1,0 +1,121 @@
+name: Daily legislative refresh
+
+on:
+  schedule:
+    # 07:15 Eastern during daylight saving, 07:15 in winter via timezone support.
+    - cron: "15 7 * * *"
+      timezone: "America/New_York"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tracker.py"
+      - "rubric.json"
+      - "web/**"
+      - "tests/**"
+      - ".github/workflows/refresh.yml"
+
+concurrency:
+  group: legislative-refresh
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      LIS_SESSION: "20271"
+      OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      SEMANTIC_LIMIT: ${{ vars.SEMANTIC_LIMIT || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+      - name: Pull LIS feeds and build dashboard
+        run: python tracker.py --session "$LIS_SESSION" --semantic-limit "$SEMANTIC_LIMIT"
+      - name: Upload browser dashboard and derived exports
+        uses: actions/upload-artifact@v4
+        with:
+          name: legislative-dashboard
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload SQL database
+        uses: actions/upload-artifact@v4
+        with:
+          name: legislative-backend
+          path: backend/legislature.sqlite
+          retention-days: 30
+          if-no-files-found: error
+      - name: Save normalized snapshot and durable change history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/current.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Refresh LIS snapshot [skip ci]"
+          git push origin HEAD:main
+
+  pages:
+    # Enable the repository's GitHub Pages source (GitHub Actions) and
+    # set PUBLISH_PAGES=true in Actions repository variables to publish.
+    if: vars.PUBLISH_PAGES == 'true'
+    needs: refresh
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: legislative-dashboard
+          path: dist
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  aws:
+    # Optional, deliberately disabled until AWS infrastructure and billing
+    # are configured by the owner. Publish only transformed public data.
+    if: vars.PUBLISH_AWS == 'true'
+    needs: refresh
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: legislative-dashboard
+          path: dist
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Publish static dashboard to private S3 origin
+        env:
+          AWS_BUCKET: ${{ vars.AWS_BUCKET }}
+          DISTRIBUTION_ID: ${{ vars.AWS_DISTRIBUTION_ID }}
+        run: |
+          test -n "$AWS_BUCKET"
+          test -n "$DISTRIBUTION_ID"
+          aws s3 sync dist/ "s3://$AWS_BUCKET/" --cache-control "max-age=300"
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*'
