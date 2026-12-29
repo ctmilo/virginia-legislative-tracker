@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "tracker.py"
+      - "fulltext.py"
       - "rubric.json"
       - "web/**"
       - "tests/**"
@@ -30,6 +31,8 @@ jobs:
       contents: write
     env:
       LIS_SESSION: "20271"
+      LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
+      TEXT_LIMIT: ${{ vars.TEXT_LIMIT || '250' }}
       OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SEMANTIC_LIMIT: ${{ vars.SEMANTIC_LIMIT || '0' }}
@@ -40,10 +43,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Restore licensed public document cache
+        uses: actions/cache@v4
+        with:
+          path: .text-cache
+          key: legiscan-documents-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            legiscan-documents-v1-
+      - name: Ensure PDF text extractor
+        run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - name: Run tests
         run: python -m unittest discover -s tests -v
       - name: Pull LIS feeds and build dashboard
-        run: python tracker.py --session "$LIS_SESSION" --semantic-limit "$SEMANTIC_LIMIT"
+        run: python tracker.py --session "$LIS_SESSION" --text-limit "$TEXT_LIMIT" --semantic-limit "$SEMANTIC_LIMIT"
       - name: Validate publication files and database integrity
         run: |
           python - <<'PY'
@@ -130,3 +142,4 @@ jobs:
           test -n "$DISTRIBUTION_ID"
           aws s3 sync dist/ "s3://$AWS_BUCKET/" --cache-control "max-age=300"
           aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*'
+

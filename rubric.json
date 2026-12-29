@@ -1,11 +1,71 @@
 {
-  "version": "2027.1",
+  "version": "2027.2-submitted-priorities",
   "weights": {"mechanism":40,"objective":30,"scope":20,"specificity":10},
   "topics": [
-    {"id":"data-centers","name":"Data centers & large loads","description":"Cost responsibility for large electric loads, stranded-cost safeguards, clean energy procurement, demand flexibility, location and anticipatory network planning.","strong":["data center","large load","high energy demand","high-load customer","computational load","stranded cost","large-load customer"],"related":["cost allocation","minimum bill","demand flexibility","transmission planning","clean energy procurement","credit support","financial assurance","ratepayer protection","water usage"]},
-    {"id":"pbr","name":"Utility regulation & grid efficiency","description":"Outcome-based regulation, total expenditure, shared savings, grid utilization, fuel cost risk-sharing, competitive procurement, rate design, and technology-neutral solutions.","strong":["performance-based regulation","performance based regulation","total expenditure","totex","shared savings","grid utilization","non-wires alternative","nonwires alternative","rate adjustment clause","fuel cost","performance incentive","all-source procurement"],"related":["state corporation commission","electric utility","ratemaking","rate base","capital investment","grid-enhancing technolog","demand response","ratepayer","energy efficiency","competitive procurement","distribution system"]},
-    {"id":"transport","name":"Transportation electrification","description":"EV charging availability, multifamily access, charging-ready infrastructure, managed charging, and cost-reflective tariffs.","strong":["electric vehicle charging","ev charging","charging station","electric vehicle supply equipment","managed charging","charging infrastructure","electric vehicle infrastructure","charging equipment"],"related":["electric vehicle","electrification","multifamily","time-of-use","time-varying rate","demand charge","fleet electrification","charging"]},
-    {"id":"forests","name":"Healthy forests & land use","description":"Forest conservation, restoration, natural carbon sinks, fragmentation mitigation, and land-use or corridor planning that protects valuable forest land.","strong":["forest conservation","forest restoration","reforestation","deforestation","forest fragmentation","forest land","forestland","conservation easement","forest management","urban forest","tree canopy"],"related":["forest","woodland","natural carbon","land conservation","habitat","brownfield","land use","conservation","riparian buffer","right of way"]},
-    {"id":"interconnection","name":"Interconnection modernization","description":"Interconnection cost and timing, DER and storage access, national technical standards, export-based study, transparent fees and timely approval.","strong":["interconnection","distributed energy resource","distributed generation","net metering","ieee 1547","export capacity","fast track","energy storage interconnection"],"related":["solar","energy storage","electric grid","grid connection","distribution system","renewable energy","utility","technical standard","storage","connection fee"]}
+    {
+      "id":"data-centers","name":"Data centers & large loads","tab":"Data centers",
+      "description":"Accommodate large computational loads without shifting costs to existing customers or undermining decarbonization. Protect against stranded investments, require additional clean supply, encourage flexibility and improve anticipatory forecasting/planning and financing.",
+      "strong":["data center","large load","high-demand customer","high energy demand","high-load customer","computational load","stranded cost","large-load customer"],
+      "related":["cost allocation","minimum bill","demand flexibility","transmission planning","clean energy procurement","credit support","financial assurance","ratepayer protection","water usage"],
+      "criteria":[
+        {"id":"cost","name":"Cost responsibility and stranded investment protection","terms":["cost recovery","cost allocation","cost causation","financial assurance","minimum bill","minimum demand","exit fee","stranded cost","financial commitment","credit support","ratepayer protection"]},
+        {"id":"clean","name":"Additional clean energy procurement","terms":["additional clean energy","clean energy procurement","renewable energy procurement","renewable energy certificate","carbon free","carbon-free","clean energy standard"]},
+        {"id":"forecast","name":"Credible large-load forecasts and anticipatory planning","terms":["load forecast","load projection","anticipatory","transmission planning","coordinated planning","infrastructure planning","distribution investment"]},
+        {"id":"flex","name":"Flexible large loads and grid-efficient operation","terms":["demand flexibility","flexible load","interruptible","curtailment","demand response","managed demand","time-of-use"]},
+        {"id":"finance","name":"Coordinated financing and retail rate safeguards","terms":["cost sharing","cost-sharing","financing mechanism","anchor customer","rate structure","rate class","customer class","retail rate","financial safeguards"]}
+      ]
+    },
+    {
+      "id":"pbr","name":"Performance-based regulation & grid efficiency","tab":"PBR & grid",
+      "description":"Align regulated utility incentives with efficient, technology-neutral investments and operations; mitigate capital bias through TOTEX, shared savings, fuel-cost risk sharing, consolidated rate adjustment clauses and all-source competitive procurement; reward measurable utilization, carbon reduction, reliability and affordability.",
+      "strong":["performance-based regulation","performance based regulation","total expenditure","totex","shared savings","grid utilization","non-wires alternative","nonwires alternative","rate adjustment clause","fuel cost","performance incentive","all-source procurement","competitive procurement"],
+      "related":["state corporation commission","electric utility","ratemaking","rate base","capital investment","grid-enhancing technology","demand response","ratepayer","energy efficiency","distribution system"],
+      "criteria":[
+        {"id":"totex","name":"Capital-neutral total-expenditure regulation","terms":["total expenditure","totex","capital bias","capital expenditure","operating expenditure","capital and operating","rate base"]},
+        {"id":"savings","name":"Shared savings and fuel-cost risk sharing","terms":["shared savings","fuel cost risk","fuel risk","fuel cost sharing","fuel cost","savings incentive"]},
+        {"id":"rac","name":"Rate adjustment clause consolidation","terms":["rate adjustment clause","rate rider","consolidation","base rate"]},
+        {"id":"procure","name":"All-source and technology-neutral competitive procurement","terms":["all-source","all source","competitive procurement","competitive solicitation","technology neutral","technology-neutral","non-wires alternative"]},
+        {"id":"metrics","name":"Measurable utilization and performance incentives","terms":["performance incentive","performance metric","grid utilization","capacity utilization","grid-enhancing","performance-based regulation","performance based regulation","verified savings","reliability metric","emissions reduction"]}
+      ]
+    },
+    {
+      "id":"transport","name":"Transportation electrification","tab":"EV charging",
+      "description":"Remove barriers to charger deployment for residential, commercial and public fleets; expand accessibility, especially multifamily housing; encourage anticipatory distribution planning, time-varying rates and managed charging to reduce peak costs.",
+      "strong":["electric vehicle charging","ev charging","charging station","electric vehicle supply equipment","managed charging","charging infrastructure","electric vehicle infrastructure","charging equipment","electric vehicle"],
+      "related":["electrification","multifamily","time-of-use","time-varying rate","demand charge","fleet electrification","charging"],
+      "criteria":[
+        {"id":"deployment","name":"Charger deployment and permitting barriers","terms":["charging infrastructure","charging station","charging equipment","electric vehicle supply equipment","ev-ready","charging-ready","charger","installation","permitting"]},
+        {"id":"access","name":"Multifamily and broad charging accessibility","terms":["multifamily","multi-family","tenant","rental","condominium","public charging","accessibility","underserved","rural charging"]},
+        {"id":"fleet","name":"Commercial and public-sector electrification","terms":["fleet electrification","electric vehicle fleet","public fleet","school bus","commercial vehicle","centralized fleet"]},
+        {"id":"rates","name":"Managed charging and time-varying rates","terms":["managed charging","time-of-use","time of use","time-varying","off-peak","demand charge","demand response"]},
+        {"id":"planning","name":"Anticipatory utility distribution planning","terms":["distribution planning","distribution system","load forecast","infrastructure planning","transportation electrification plan","grid capacity"]}
+      ]
+    },
+    {
+      "id":"forests","name":"Healthy forests & land use","tab":"Healthy forests",
+      "description":"Preserve and expand natural carbon sinks through conservation, reforestation, sustainable forest management and reduced fragmentation. Favor existing corridors, brownfields and previously disturbed land; assess, avoid and mitigate forest impacts.",
+      "strong":["forest conservation","forest restoration","reforestation","deforestation","forest fragmentation","forest land","forestland","conservation easement","forest management","urban forest","tree canopy"],
+      "related":["forest","woodland","natural carbon","land conservation","habitat","brownfield","land use","conservation","riparian buffer","right of way"],
+      "criteria":[
+        {"id":"conserve","name":"Forest protection and conservation easements","terms":["forest conservation","conservation easement","forest land","forestland","forest protection","forest preservation","land conservation"]},
+        {"id":"restore","name":"Reforestation and sustainable management","terms":["reforestation","forest restoration","tree planting","forest management","sustainable forestry","carbon sequestration","tree canopy"]},
+        {"id":"fragment","name":"Reduced fragmentation and forest impacts","terms":["forest fragmentation","forest impact","mitigation","avoidance","wildlife corridor","habitat connectivity","forest clearing"]},
+        {"id":"siting","name":"Previously disturbed sites and existing rights-of-way","terms":["brownfield","previously developed","previously disturbed","existing utility corridor","existing right-of-way","existing right of way","co-location"]}
+      ]
+    },
+    {
+      "id":"interconnection","name":"Interconnection modernization & cost reduction","tab":"Interconnection",
+      "description":"Modernize statewide DER and storage interconnection for projects up to 5 MW; adopt IREC model procedures and IEEE 1547-2018 or later; use export capacity and operating profile rather than nameplate. Limit unnecessary DTT, telemetry and SCADA for qualifying public facilities and nonresidential storage up to 1 MW export; enforce deadlines, deemed approvals, safe non-export storage fast tracks and storage-friendly tariffs. Preserve rights, net metering, retrofits and wholesale aggregation.",
+      "strong":["interconnection","distributed energy resource","distributed generation","net metering","ieee 1547","export capacity","fast track","energy storage interconnection"],
+      "related":["solar","energy storage","electric grid","grid connection","distribution system","renewable energy","utility","technical standard","storage","connection fee"],
+      "criteria":[
+        {"id":"standards","name":"IREC procedures and IEEE 1547 inverter standards","terms":["irec","model interconnection procedures","ieee 1547","ride-through","volt-var","volt-watt","fast track","fast-track"]},
+        {"id":"impact","name":"Export capacity and operating-profile studies","terms":["export capacity","operating profile","nameplate","import limit","power control system","reverse-power relay","non-export"]},
+        {"id":"cost","name":"Eliminate unnecessary equipment and fees","terms":["direct transfer trip","dtt","telemetry","scada","interconnection fee","interconnection cost","interconnection charge","study fee","equipment requirement"]},
+        {"id":"timing","name":"Deadlines, automatic approvals and limited appeals","terms":["automatic approval","deemed approved","permission to operate","ready to energize","pre-approval","business day","interconnection timeline","appeal"]},
+        {"id":"storage","name":"Storage retrofits and non-penalizing rates","terms":["behind-the-meter","behind the meter","non-export","standby charge","demand ratchet","off-peak","queue position","net metering","storage retrofit","order 2222","wholesale aggregation"]},
+        {"id":"scope","name":"Public facilities, distributed resources and all utilities","terms":["public school","community college","public entity","nonresidential","electric cooperative","distributed energy resource","5 mw","1 mw"]}
+      ]
+    }
   ]
 }
