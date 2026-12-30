@@ -11,6 +11,7 @@ on:
     paths:
       - "tracker.py"
       - "fulltext.py"
+      - "opposition.py"
       - "rubric.json"
       - "web/**"
       - "tests/**"
@@ -83,6 +84,8 @@ jobs:
                   ("Verified amendments", t.get("verified_amendments", 0)),
                   ("Full-text mechanism screens", r.get("full_text_screened", 0)),
                   ("Semantic assessments", r.get("semantic_assessed", 0)),
+                  ("Confirmed opposition", r.get("confirmed_opposition", 0)),
+                  ("Opposition review required", r.get("opposition_review_required", 0)),
                   ("Provider requests this run", t.get("calls", 0)),
                   ("Provider or extraction errors", t.get("errors", 0)),
               ]:

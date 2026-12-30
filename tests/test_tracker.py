@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import tracker
+import opposition
 
 RUBRIC = json.loads((tracker.ROOT / "rubric.json").read_text())
 
@@ -67,6 +68,46 @@ class TrackerTests(unittest.TestCase):
         b=tracker.normalize("20271",f)[0][0]
         self.assertFalse(b["summary"]["available"])
         self.assertTrue(all(s["basis"]=="Title only" for s in tracker.screen(b,RUBRIC)))
+
+    def test_opposition_confirmed_is_session_and_version_specific(self):
+        b=tracker.normalize("20271",fixture())[0][0]
+        b.update(id="SB852",session="20271",versions=[{"id":"SB852","date":"2026-11-09"}])
+        b["summary"]["text"]="Directs DEQ to suspend the Commonwealth's participation in RGGI."
+        b["scores"]=tracker.screen(b,RUBRIC)
+        self.assertEqual(opposition.assess(b,{}, {})["status"],"Confirmed opposition")
+        b["versions"].append({"id":"SB852S1","date":"2027-01-16"})
+        self.assertEqual(opposition.assess(b,{}, {})["status"],"Review required")
+        b.update(session="20281",versions=[{"id":"SB852","date":"2026-11-09"}])
+        self.assertEqual(opposition.assess(b,{}, {})["status"],"Review required")
+
+    def test_opposition_candidate_is_separate_from_relevance(self):
+        b=tracker.normalize("20271",fixture())[0][0]
+        b["title"]="Electric utilities; repeals renewable energy portfolio standard program requirements."
+        b["summary"]["text"]=""
+        tracker.score_bills([b],{},RUBRIC,0)
+        self.assertEqual(b["opposition"]["status"],"Review required")
+        self.assertTrue(all(s["alignment"] is None for s in b["scores"]))
+        b["title"]="Electric utilities; renewable energy portfolio standard eligible sources."
+        tracker.score_bills([b],{},RUBRIC,0)
+        self.assertEqual(b["opposition"]["status"],"Not flagged")
+
+    def test_verified_amendment_only_flag_and_cache(self):
+        b=tracker.normalize("20271",fixture())[0][0]
+        b["scores"]=tracker.screen(b,RUBRIC)
+        b["full_text"]={"id":"HB42","status":"Verified current text","content_hash":"b"}
+        b["amendment_reviews"]=[{"id":"HB42AHC1","status":"Verified amendment text","content_hash":"a","url":b["url"]}]
+        docs={("HB42","HB42"):"This bill shall establish charging stations.",
+              ("HB42","HB42AHC1"):"Repeals renewable energy portfolio standard program requirements."}
+        result=opposition.assess(b,{},docs)
+        self.assertEqual(result["status"],"Review required")
+        self.assertEqual(result["findings"][0]["basis"],"Proposed amendment candidate")
+        b["opposition"]=result
+        self.assertEqual(opposition.assess(b,copy.deepcopy(b),{})["status"],"Review required")
+        prior=copy.deepcopy(b);b["amendment_reviews"][0]["content_hash"]="changed"
+        self.assertEqual(opposition.assess(b,prior,{})["status"],"Not flagged")
+
+    def test_deleted_clause_is_not_an_opposition_lead(self):
+        self.assertEqual(opposition.scan("[DELETED: Repeals renewable energy portfolio standard program requirements.]","Verified full-text candidate","HB42",""),[])
 
     def test_database_rows(self):
         bills,committees,subs=tracker.normalize("20271",fixture())

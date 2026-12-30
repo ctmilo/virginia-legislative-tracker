@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 import fulltext
+import opposition
 
 ROOT = Path(__file__).resolve().parent
 FEEDS = {
@@ -309,10 +310,11 @@ def score_bills(bills,prior,rubric,limit,documents=None):
     for b in bills:
         b["best_score"]=max(x["score"] for x in b["scores"])
         b["best_topic"]=next((x["topic"] for x in b["scores"] if x["score"]==b["best_score"]),"") if b["best_score"] else ""
+        b["opposition"]=opposition.assess(b,old.get(b["id"],{}),documents)
         b["conflict"]=any(x["score"]>=40 and x["direction"] in ("Opposes","Mixed") for x in b["scores"])
         # Relevant proposed amendments surface in policy tabs independently of the current bill.
         b["amendment_best_score"]=max((x["score"] for a in b.get("amendment_reviews",[]) for x in a.get("scores",[])),default=0)
-    return {"semantic_attempts":calls,"semantic_errors":failures,"semantic_assessed":sum(all(x["method"]=="Semantic full-text assessment" for x in b["scores"]) for b in bills),"full_text_screened":sum(all("full-text" in x["method"].lower() for x in b["scores"]) for b in bills),"summary_fallback":sum(any("full-text" not in x["method"].lower() for x in b["scores"]) for b in bills),"semantic_amendments":sum(bool(a.get("scores")) and all(x["method"]=="Semantic full-text assessment" for x in a["scores"]) for b in bills for a in b.get("amendment_reviews",[])),"rubric_version":rubric["version"],"rubric_hash":rubric_hash,"configured_cap":limit}
+    return {"semantic_attempts":calls,"semantic_errors":failures,"semantic_assessed":sum(all(x["method"]=="Semantic full-text assessment" for x in b["scores"]) for b in bills),"full_text_screened":sum(all("full-text" in x["method"].lower() for x in b["scores"]) for b in bills),"summary_fallback":sum(any("full-text" not in x["method"].lower() for x in b["scores"]) for b in bills),"semantic_amendments":sum(bool(a.get("scores")) and all(x["method"]=="Semantic full-text assessment" for x in a["scores"]) for b in bills for a in b.get("amendment_reviews",[])),"rubric_version":rubric["version"],"rubric_hash":rubric_hash,"configured_cap":limit,"confirmed_opposition":sum(b["opposition"]["status"]=="Confirmed opposition" for b in bills),"opposition_review_required":sum(b["opposition"]["status"]=="Review required" for b in bills)}
 
 def make_site(snapshot, out):
     out.mkdir(parents=True,exist_ok=True)
@@ -326,9 +328,9 @@ def make_site(snapshot, out):
         v=str(v); return "'"+v if v.lstrip().startswith(("=","+","-","@","\t","\r")) else v
     with (out/"bill-index.csv").open("w",encoding="utf-8-sig",newline="") as f:
         w=csv.writer(f)
-        w.writerow(["Bill","Title","Chief patron","Sponsors","Last standing committees","Last subcommittee assignment (historical)","Latest action date","Latest action","Version","Amendment IDs","Policy topic","Match score","Scoring method","Full text status","Alignment (semantic only)","Direction","Amendment top relevance","Change","LIS link"])
+        w.writerow(["Bill","Title","Chief patron","Sponsors","Last standing committees","Last subcommittee assignment (historical)","Latest action date","Latest action","Version","Amendment IDs","Policy topic","Match score","Scoring method","Full text status","Alignment (semantic only)","Direction","Amendment top relevance","Opposition watchlist","Opposition reasons","Session origin","Change","LIS link"])
         for b in snapshot["bills"]:
-            w.writerow([safe_cell(v) for v in [b["id"],b["title"],b["chief_patron"],"; ".join(x["name"]+" ("+x["role"]+")" for x in b["sponsors"]),"; ".join(x["name"] for x in b["committees"]),b["subcommittee_assignments"][-1]["subcommittee"] if b["subcommittee_assignments"] else "",b["latest_action"]["date"],b["latest_action"]["description"],b["versions"][-1]["id"] if b["versions"] else "", "; ".join(a["id"] for a in b["amendments"]),b["best_topic"],b["best_score"],b["scores"][0]["method"],b.get("full_text",{}).get("status","Not retrieved"),next((x["alignment"] for x in b["scores"] if x["topic"]==b["best_topic"] and x.get("alignment") is not None),""),next((x.get("direction") for x in b["scores"] if x["topic"]==b["best_topic"]),""),b.get("amendment_best_score",0),b["change"],b["url"]]])
+            w.writerow([safe_cell(v) for v in [b["id"],b["title"],b["chief_patron"],"; ".join(x["name"]+" ("+x["role"]+")" for x in b["sponsors"]),"; ".join(x["name"] for x in b["committees"]),b["subcommittee_assignments"][-1]["subcommittee"] if b["subcommittee_assignments"] else "",b["latest_action"]["date"],b["latest_action"]["description"],b["versions"][-1]["id"] if b["versions"] else "", "; ".join(a["id"] for a in b["amendments"]),b["best_topic"],b["best_score"],b["scores"][0]["method"],b.get("full_text",{}).get("status","Not retrieved"),next((x["alignment"] for x in b["scores"] if x["topic"]==b["best_topic"] and x.get("alignment") is not None),""),next((x.get("direction") for x in b["scores"] if x["topic"]==b["best_topic"]),""),b.get("amendment_best_score",0),b.get("opposition",{}).get("status","Not screened"),"; ".join(dict.fromkeys(x["reason"] for x in b.get("opposition",{}).get("findings",[]))),"Carryover" if b["carryover"] else "No carryover flag",b["change"],b["url"]]])
 
 def make_database(snapshot,path):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -348,6 +350,7 @@ def make_database(snapshot,path):
     CREATE TABLE text_reviews(bill_id TEXT, document_id TEXT, kind TEXT, status TEXT, official_url TEXT, content_hash TEXT, details_json TEXT);
     CREATE TABLE amendment_scores(bill_id TEXT, amendment_id TEXT, topic TEXT, relevance INTEGER, alignment INTEGER, direction TEXT, method TEXT, details_json TEXT);
     CREATE TABLE history(bill_id TEXT, date TEXT, description TEXT, reference TEXT);
+    CREATE TABLE opposition_watchlist(bill_id TEXT, status TEXT, reason TEXT, basis TEXT, document_id TEXT, evidence TEXT, source TEXT);
     CREATE TABLE scores(bill_id TEXT, topic TEXT, score INTEGER, direction TEXT, method TEXT, basis TEXT, details_json TEXT);
     CREATE TABLE changes(at TEXT, bill TEXT, event TEXT, details_json TEXT);
     CREATE TABLE feeds(name TEXT, status TEXT, rows INTEGER, url TEXT);
@@ -371,6 +374,7 @@ def make_database(snapshot,path):
             for a in b.get("amendment_reviews",[]):
                 db.execute("INSERT INTO text_reviews VALUES (?,?,?,?,?,?,?)",(i,a["id"],"amendment",a["status"],a.get("url"),a.get("content_hash"),js(a)))
                 db.executemany("INSERT INTO amendment_scores VALUES (?,?,?,?,?,?,?,?)",[(i,a["id"],x["topic"],x["score"],x.get("alignment"),x["direction"],x["method"],js(x)) for x in a.get("scores",[])])
+            db.executemany("INSERT INTO opposition_watchlist VALUES (?,?,?,?,?,?,?)",[(i,b["opposition"]["status"],x["reason"],x["basis"],x["document"],x["evidence"],x["source"]) for x in b.get("opposition",{}).get("findings",[])])
             db.executemany("INSERT INTO history VALUES (?,?,?,?)",[(i,x["date"],x["description"],x["reference"]) for x in b["history"]])
             db.executemany("INSERT INTO scores VALUES (?,?,?,?,?,?,?)",[(i,x["topic"],x["score"],x["direction"],x["method"],x["basis"],js(x)) for x in b["scores"]])
         db.executemany("INSERT INTO committees VALUES (?,?,?,?)",[(k,v["name"],v["chamber"],js(v["members"])) for k,v in snapshot["committees"].items()])
@@ -411,6 +415,8 @@ def main():
         p=previous_bills.get(b["id"],{})
         b["score_key"]=digest([b["version_hash"],p.get("full_text",{}).get("content_hash"),digest(rubric),os.environ.get("OPENAI_MODEL","") if a.semantic_limit else ""])
         b["preliminary_score"]=max(x["score"] for x in screen(b,rubric))
+        b["opposition_priority"]=opposition.preliminary(b)
+        b["opposition_screen_version"]=opposition.VERSION
     # Fixture mode never contacts external services.
     documents,text_ingestion=fulltext.enrich(bills,a.session,prior,os.environ.get("LEGISCAN_API_KEY","") if not a.feed_dir else "",a.text_cache,a.text_limit,a.semantic_limit>0)
     changes=derive_changes(bills,prior,timestamp); scoring=score_bills(bills,prior,rubric,a.semantic_limit,documents)

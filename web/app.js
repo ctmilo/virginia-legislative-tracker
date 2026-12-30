@@ -11,7 +11,12 @@ const dedupe=xs=>[...new Set(xs.filter(Boolean))];
 const byText=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
 const topicName=id=>data.topics.find(t=>t.id===id)?.name||"No strong category";
 function option(select,value,label){const o=el("option",label);o.value=value;select.append(o)}
-function relevantScores(b){const t=$("topic").value;return [...b.scores.map(s=>({...s,document:"Current bill"})),...(b.amendment_reviews||[]).flatMap(a=>(a.scores||[]).map(s=>({...s,document:"Amendment "+a.id})))].filter(s=>!t||s.topic===t)}
+const OPPOSITION="opposition";
+const watchlist=()=> $("topic").value===OPPOSITION;
+const flagged=b=>["Confirmed opposition","Review required"].includes(b.opposition?.status);
+const oppositionRank=b=>b.opposition?.status==="Confirmed opposition"?2:flagged(b)?1:0;
+const oppositionReasons=b=>dedupe((b.opposition?.findings||[]).map(x=>x.reason));
+function relevantScores(b){const t=watchlist()?"":$("topic").value;return [...b.scores.map(s=>({...s,document:"Current bill"})),...(b.amendment_reviews||[]).flatMap(a=>(a.scores||[]).map(s=>({...s,document:"Amendment "+a.id})))].filter(s=>!t||s.topic===t)}
 function scoreInfo(b){return relevantScores(b).sort((a,b)=>b.score-a.score)[0]||b.scores[0]}
 function scoreFor(b){return scoreInfo(b)?.score||0}
 function alignmentFor(b){const values=relevantScores(b).filter(s=>s.alignment!==null&&s.alignment!==undefined).map(s=>s.alignment);return values.length?Math.max(...values):-1}
@@ -19,21 +24,28 @@ function methodLabel(s){return s.method==="Semantic full-text assessment"?"Seman
 function updatePolicyTabs(){
   const t=$("topic").value;
   document.querySelectorAll(".policy-tab").forEach(x=>{x.classList.toggle("active",x.dataset.topic===t);x.setAttribute("aria-pressed",String(x.dataset.topic===t))});
-  $("policy-description").textContent=data.topics.find(x=>x.id===t)?.description||"All five policy areas. A bill can appear in more than one tab. Tab counts show non-failed records with relevance ≥55; proposed amendments are included independently.";
+  $("opposition-filter-label").hidden=!watchlist();
+  $("threshold").disabled=watchlist();
+  $("direction").disabled=watchlist();
+  $("score-heading").textContent=watchlist()?"Opposition assessment":"Relevance / alignment";
+  $("sort").querySelector('option[value="score"]').textContent=watchlist()?"Confirmed opposition first":"Highest relevance";
+  $("policy-description").textContent=watchlist()?"Confirmed opposition is an independent, version-specific research classification. Review required flags possible policy rollback or conflict, including proposed amendments—not an adopted position. Counts exclude failed bills. Relevance threshold and direction filters do not apply here.":data.topics.find(x=>x.id===t)?.description||"All five policy areas. A bill can appear in more than one tab. Tab counts show non-failed records with relevance ≥55; proposed amendments are included independently.";
 }
 function initPolicyTabs(){
   const wrap=$("policy-tabs");
-  for(const t of [{id:"",tab:"All policy areas"},...data.topics]){
-    const scoreCount=data.bills.filter(b=>b.status!=="Failed"&&[...b.scores,...(b.amendment_reviews||[]).flatMap(a=>a.scores||[])].some(s=>(!t.id||s.topic===t.id)&&s.score>=55)).length;
-    const btn=el("button",undefined,"policy-tab");btn.type="button";btn.dataset.topic=t.id;
+  for(const t of [{id:"",tab:"All policy areas"},...data.topics,{id:OPPOSITION,tab:"Opposition watchlist"}]){
+    const scoreCount=data.bills.filter(b=>b.status!=="Failed"&&(t.id===OPPOSITION?flagged(b):[...b.scores,...(b.amendment_reviews||[]).flatMap(a=>a.scores||[])].some(s=>(!t.id||s.topic===t.id)&&s.score>=55))).length;
+    const btn=el("button",undefined,"policy-tab");btn.type="button";btn.dataset.topic=t.id;if(t.id===OPPOSITION)btn.classList.add("opposition-tab");
     add(btn,el("span",t.tab||t.name),el("small",String(scoreCount)));
-    btn.setAttribute("title",scoreCount+" non-failed records with relevance at least 55");
-    btn.onclick=()=>{$("topic").value=t.id;filter()};wrap.append(btn);
+    btn.setAttribute("title",scoreCount+(t.id===OPPOSITION?" non-failed opposition watchlist records":" non-failed records with relevance at least 55"));
+    btn.onclick=()=>{$("topic").value=t.id;if(t.id===OPPOSITION)history.replaceState(null,"","#opposition");else if(location.hash==="#opposition")history.replaceState(null,"",location.pathname+location.search);filter()};wrap.append(btn);
   }
   updatePolicyTabs()
 }
 function metric(name,value,detail){const c=el("div",undefined,"metric");return add(c,el("span",name,"label"),el("strong",number(value)),el("small",detail))}
 function tag(text,cl){return el("span",text,"tag "+(cl||""))}
+function oppositionBadge(b){return tag(b.opposition.status,b.opposition.status==="Confirmed opposition"?"conflict":"changed")}
+function originLabel(b){return b.carryover?"LIS carryover":b.introduced&&b.introduced.slice(0,4)<b.session.slice(0,4)?"Prefiled for "+b.session.slice(0,4):"No carryover flag"}
 function small(text){return el("span",text,"subtext")}
 function detailRow(label,text){return add(el("div",undefined,"detail-list"),el("span",label),el("span",text))}
 function switchView(view){document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!==view);document.querySelectorAll(".nav").forEach(x=>{x.classList.toggle("active",x.dataset.view===view);x.setAttribute("aria-selected",String(x.dataset.view===view))})}
@@ -41,15 +53,17 @@ let page=0;const perPage=40;let current=[];
 function filter(){
   const q=$("query").value.trim().toLowerCase(),topic=$("topic").value,min=Number($("threshold").value);
   const cm=$("committee").value, sub=$("subcommittee").value,sponsor=$("sponsor").value,change=$("change").value,status=$("status").value,origin=$("origin").value;
-  const squashed=q.replace(/\s+/g,""), review=$("text-status").value, direction=$("direction").value;
+  const squashed=q.replace(/\s+/g,""), review=$("text-status").value, direction=$("direction").value, oppositionFilter=$("opposition-filter").value;
   updatePolicyTabs();
+  if(!watchlist()&&location.hash==="#opposition")history.replaceState(null,"",location.pathname+location.search);
   current=data.bills.filter(b=>{
     const category=scoreFor(b), text=[b.id,b.title,b.summary.text,b.chief_patron,...b.sponsors.map(x=>x.name),...b.committees.map(x=>x.name),...b.subcommittee_assignments.map(x=>x.subcommittee),...b.dockets.map(x=>x.subcommittee),...b.amendments.map(x=>x.id)].join(" ").toLowerCase();
     const reviewOK=!review||(review==="verified"&&(b.full_text?.status==="Verified current text"))||(review==="semantic"&&relevantScores(b).some(s=>s.method==="Semantic full-text assessment"))||(review==="pending"&&b.full_text?.status!=="Verified current text")||(review==="amendments"&&(b.amendment_reviews||[]).some(a=>a.status==="Verified amendment text"));
-    return reviewOK&&(!direction||relevantScores(b).some(s=>s.direction===direction&&s.score>=min))&&(!q||text.includes(q)||b.id.toLowerCase().includes(squashed))&&category>=min&&(!topic||category>0)&&(!cm||b.committees.some(c=>c.id===cm)||b.dockets.some(d=>d.committee_id===cm))&&(!sub||b.dockets.some(d=>d.committee_id+":"+d.subcommittee_id===sub)||b.subcommittee_assignments.some(a=>a.committee_id+":"+a.subcommittee_id===sub))&&(!sponsor||b.sponsors.some(x=>x.id===sponsor))&&(!change||b.change===change)&&(!status||(status==="not-failed"?b.status!=="Failed":b.status===status))&&(!origin||(origin==="carryover")===b.carryover);
+    const policyOK=watchlist()?flagged(b)&&(!oppositionFilter||b.opposition.status===oppositionFilter):(!direction||relevantScores(b).some(s=>s.direction===direction&&s.score>=min))&&category>=min&&(!topic||category>0);
+    return reviewOK&&policyOK&&(!q||text.includes(q)||b.id.toLowerCase().includes(squashed))&&(!cm||b.committees.some(c=>c.id===cm)||b.dockets.some(d=>d.committee_id===cm))&&(!sub||b.dockets.some(d=>d.committee_id+":"+d.subcommittee_id===sub)||b.subcommittee_assignments.some(a=>a.committee_id+":"+a.subcommittee_id===sub))&&(!sponsor||b.sponsors.some(x=>x.id===sponsor))&&(!change||b.change===change)&&(!status||(status==="not-failed"?b.status!=="Failed":b.status===status))&&(!origin||(origin==="carryover")===b.carryover);
   });
   const sort=$("sort").value;
-  current.sort((a,b)=>sort==="score"?scoreFor(b)-scoreFor(a)||byText(a.id,b.id):sort==="align"?alignmentFor(b)-alignmentFor(a)||scoreFor(b)-scoreFor(a)||byText(a.id,b.id):sort==="introduced"?b.introduced.localeCompare(a.introduced):sort==="action"?b.latest_action.date.localeCompare(a.latest_action.date):byText(a.id,b.id));
+  current.sort((a,b)=>sort==="score"&&watchlist()?oppositionRank(b)-oppositionRank(a)||byText(a.id,b.id):sort==="score"?scoreFor(b)-scoreFor(a)||byText(a.id,b.id):sort==="align"?alignmentFor(b)-alignmentFor(a)||scoreFor(b)-scoreFor(a)||byText(a.id,b.id):sort==="introduced"?b.introduced.localeCompare(a.introduced):sort==="action"?b.latest_action.date.localeCompare(a.latest_action.date):byText(a.id,b.id));
   page=0;renderRows();
 }
 function renderRows(){
@@ -61,10 +75,16 @@ function renderRows(){
   for(const b of current.slice(page*perPage,(page+1)*perPage)){
     const tr=el("tr"), c1=el("td",undefined,"bill"), c2=el("td",undefined,"title"), c3=el("td",undefined,"relevance"),c4=el("td",undefined,"committee-cell"),c5=el("td",undefined,"action-cell"),c6=el("td",undefined,"change-cell");
     const btn=el("button",b.id,"bill-button");btn.type="button";btn.addEventListener("click",()=>openBill(b));
-    add(c1,btn,small(b.chief_patron||"Patron not available"),small(b.sponsors.length+" patron"+(b.sponsors.length===1?"":"s")),tag(b.status));
-    add(c2,el("span",b.title),el("span",topicName($("topic").value||scoreInfo(b).topic),"topic-label"));
+    add(c1,btn,small(b.chief_patron||"Patron not available"),small(b.sponsors.length+" patron"+(b.sponsors.length===1?"":"s")),tag(b.status),small(originLabel(b)));
+    add(c2,el("span",b.title),el("span",topicName(watchlist()?scoreInfo(b).topic:$("topic").value||scoreInfo(b).topic),"topic-label"));
+    if(flagged(b)&&!watchlist())c2.append(oppositionBadge(b));
     const info=scoreInfo(b),track=el("div",undefined,"track"),fill=el("span",undefined,"fill");fill.style.width=scoreFor(b)+"%";track.append(fill);
-    add(c3,el("span",scoreFor(b),"score"),track,small(methodLabel(info)),small(info.document||"Current bill"),small(info.alignment===null||info.alignment===undefined?"Alignment not assessed":"Alignment "+info.alignment+"/100 · "+info.direction));if(info.direction==="Opposes"||info.direction==="Mixed")c3.append(tag("Review potential conflict","conflict"));
+    if(watchlist()){
+      c3.append(oppositionBadge(b));for(const reason of oppositionReasons(b).slice(0,3))c3.append(small(reason));
+      if(b.opposition.findings.some(x=>x.basis.toLowerCase().includes("amendment")))c3.append(small("Includes proposed amendment lead"));
+    }else{
+      add(c3,el("span",scoreFor(b),"score"),track,small(methodLabel(info)),small(info.document||"Current bill"),small(info.alignment===null||info.alignment===undefined?"Alignment not assessed":"Alignment "+info.alignment+"/100 · "+info.direction));if(info.direction==="Opposes"||info.direction==="Mixed")c3.append(tag("Review potential conflict","conflict"));
+    }
     const names=dedupe(b.committees.map(x=>x.name));add(c4,el("span",names.join(" / ")||"No standing referral recorded"));
     const future=b.dockets.filter(x=>x.date>=new Date().toISOString().slice(0,10)).slice(0,2);
     if(future.length)for(const x of future)c4.append(small("Docket "+date(x.date)+" · "+(x.subcommittee||x.committee)));
@@ -79,6 +99,16 @@ function openBill(b){
   $("detail-bill").textContent=b.id+" · "+b.status;$("detail-title").textContent=b.title;
   const p=$("detail-body");p.replaceChildren();
   const top=el("div",undefined,"detail-top");add(top,link(b.url,"Open official LIS bill"),tag(b.change),tag(b.summary.type),tag(b.conflict?"Potential conflict":"Review against exact text"));p.append(top);
+  p.append(detailRow("Session origin",originLabel(b)+" · "+date(b.introduced)));
+  if(flagged(b)){
+    p.append(el("h3","Opposition watchlist"));
+    const box=el("article",undefined,"panel");box.append(oppositionBadge(b));
+    for(const x of b.opposition.findings){
+      box.append(el("h4",x.reason),small(x.basis+" · "+x.document));if(x.evidence)box.append(el("blockquote",x.evidence));if(x.source)box.append(link(x.source,"Source document"));
+    }
+    box.append(small("Independent research classification, not CCL approval. Automated leads require substantive review; proposed amendments are not assumed adopted."));
+    p.append(box);
+  }
   p.append(el("h3","Current reported bill text"));
   const f=b.full_text||{};p.append(tag(f.status||"Not retrieved",f.status==="Verified current text"?"new":"changed"));
   if(f.official_url)p.append(link(f.official_url,"Read exact LIS version "+(f.id||""))); if(f.url)p.append(link(f.url," · Provider text"));
@@ -139,13 +169,14 @@ function init(){
   const amended=data.bills.filter(b=>b.amendments.length).length;
   $("summary").append(metric("Bills & resolutions",data.bills.length,data.coverage.carryovers+" LIS carryover flags"),metric("High relevance ≥70",high,"All five policy areas"),metric("Changed since last pull",changed,"New text or legislative activity"),metric("Bills with amendments",amended,data.coverage.amendment_ids+" amendment IDs"),metric("Full text verified",data.text_ingestion?.verified_bills||0,(data.text_ingestion?.verified_amendments||0)+" verified amendments"));
   const warnings=data.feeds.filter(x=>x.status!=="ok").map(x=>x.feed+" "+x.status);if((Date.now()-Date.parse(data.updated_at))>48*3600*1000)warnings.unshift("Snapshot older than 48 hours");if(warnings.length){$("alert").hidden=false;$("alert").textContent=warnings.join(" · ")+"; check official LIS for current status."}
-  data.topics.forEach(t=>option($("topic"),t.id,t.name));initPolicyTabs();Object.values(data.committees).sort((a,b)=>byText(a.name,b.name)).forEach(c=>option($("committee"),c.id,(c.chamber==="H"?"House":"Senate")+" — "+c.name));Object.entries(data.subcommittees).sort(([,a],[,b])=>byText(a.name,b.name)).forEach(([k,s])=>option($("subcommittee"),k,(data.committees[s.committee_id]?.name||s.committee_id)+" — "+s.name));
+  data.topics.forEach(t=>option($("topic"),t.id,t.name));option($("topic"),OPPOSITION,"Opposition watchlist");initPolicyTabs();Object.values(data.committees).sort((a,b)=>byText(a.name,b.name)).forEach(c=>option($("committee"),c.id,(c.chamber==="H"?"House":"Senate")+" — "+c.name));Object.entries(data.subcommittees).sort(([,a],[,b])=>byText(a.name,b.name)).forEach(([k,s])=>option($("subcommittee"),k,(data.committees[s.committee_id]?.name||s.committee_id)+" — "+s.name));
   const members=new Map();data.bills.forEach(b=>b.sponsors.forEach(s=>members.set(s.id,s.name)));[...members].sort((a,b)=>byText(a[1],b[1])).forEach(([k,v])=>option($("sponsor"),k,v));
   dedupe(data.bills.map(b=>b.status)).sort(byText).forEach(x=>option($("status"),x,x));
-  ["query","topic","threshold","committee","subcommittee","sponsor","change","status","origin","sort","text-status","direction"].forEach(id=>$(id).addEventListener(id==="query"?"input":"change",filter));
-  $("reset").onclick=()=>{["query","topic","committee","subcommittee","sponsor","change","status","origin","text-status","direction"].forEach(x=>$(x).value="");$("threshold").value="0";$("sort").value="score";filter()};
+  ["query","topic","threshold","committee","subcommittee","sponsor","change","status","origin","sort","text-status","direction","opposition-filter"].forEach(id=>$(id).addEventListener(id==="query"?"input":"change",filter));
+  $("reset").onclick=()=>{["query","topic","committee","subcommittee","sponsor","change","status","origin","text-status","direction","opposition-filter"].forEach(x=>$(x).value="");$("threshold").value="0";$("sort").value="score";filter()};
   $("prev").onclick=()=>{page--;renderRows()};$("next").onclick=()=>{page++;renderRows()};
   document.querySelectorAll(".nav").forEach(x=>x.onclick=()=>switchView(x.dataset.view));$("close-dialog").onclick=()=>$("bill-dialog").close();
+  if(location.hash==="#opposition")$("topic").value=OPPOSITION;
   renderCommittees();renderHealth();filter();
   if(!data.changes.length)$("empty-changes").hidden=false;
   for(const x of [...data.changes].reverse()){

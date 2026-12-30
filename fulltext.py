@@ -140,7 +140,7 @@ def enrich(bills,session,prior,key,cache,limit,semantic_enabled=False):
     # Favor new noncarryovers, high preliminary relevance, and records with amendments; all eventually queued.
     def priority(b):
         p=old.get(b["id"],{})
-        return (b["full_text"]["status"]=="Verified current text",b.get("carryover",False),-b.get("preliminary_score",p.get("best_score",0)),b["id"])
+        return (not b.get("opposition_priority",False),b["full_text"]["status"]=="Verified current text",b.get("carryover",False),-b.get("preliminary_score",p.get("best_score",0)),b["id"])
     for b in sorted(bills,key=priority):
         if not client or not index: continue
         identifier=b["id"]; entry=index.get(identifier); v=b["full_text"]["id"]; prev=old.get(identifier,{})
@@ -150,7 +150,7 @@ def enrich(bills,session,prior,key,cache,limit,semantic_enabled=False):
         # A previously scored version is not re-requested when the provider index and LIS version agree.
         previous_verified=b["full_text"]["status"]=="Verified current text"
         same_provider=previous_verified and b["full_text"].get("change_hash")==entry.get("change_hash")
-        if same_provider and b["full_text"].get("amendment_complete") and prev.get("score_key")==b.get("score_key") and all("full-text" in x["method"].lower() for x in prev.get("scores",[])) and (not semantic_enabled or (all(x["method"]=="Semantic full-text assessment" for x in prev.get("scores",[])) and all(a.get("scores") and all(x["method"]=="Semantic full-text assessment" for x in a["scores"]) for a in prev.get("amendment_reviews",[])))): continue
+        if same_provider and prev.get("opposition",{}).get("screen_version")==b.get("opposition_screen_version") and prev.get("opposition",{}).get("full_screened",False) and all(any(o["id"]==a["id"] and o["content_hash"]==a.get("content_hash") for o in prev.get("opposition",{}).get("amendments",[])) for a in prev.get("amendment_reviews",[]) if a.get("status")=="Verified amendment text") and b["full_text"].get("amendment_complete") and prev.get("score_key")==b.get("score_key") and all("full-text" in x["method"].lower() for x in prev.get("scores",[])) and (not semantic_enabled or (all(x["method"]=="Semantic full-text assessment" for x in prev.get("scores",[])) and all(a.get("scores") and all(x["method"]=="Semantic full-text assessment" for x in a["scores"]) for a in prev.get("amendment_reviews",[])))): continue
         try:
             p=client.cached(f"bill:{entry['bill_id']}:{entry.get('change_hash','')}",lambda:client.call("getBill",id=entry["bill_id"])["bill"])
             if bill_number(p.get("bill_number"))!=identifier or str(p.get("bill_id"))!=str(entry["bill_id"]): raise ValueError("Provider bill mismatch")

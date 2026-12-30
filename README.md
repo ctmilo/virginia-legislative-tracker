@@ -1,6 +1,6 @@
 # Virginia Legislative Tracker
 
-A daily, independent research dashboard for Virginia General Assembly bills and resolutions. Official legislative information comes from the Virginia Legislative Information System ([LIS data files](https://lis.virginia.gov/data-files)). The repository and dashboard contain public legislative facts only; no private advocacy records or organizational approvals.
+A daily, independent research dashboard for Virginia General Assembly bills and resolutions. Official legislative information comes from the Virginia Legislative Information System ([LIS data files](https://lis.virginia.gov/data-files)). The repository and dashboard contain public legislative facts and independent research classifications; no private advocacy records or organizational approvals.
 
 ## What it does
 
@@ -68,7 +68,15 @@ By default the daily budget is at most 250 LegiScan API requests per run, with a
 
 ### Policy scoring
 
-The five tabs are multi-label, not mutually exclusive. Relevance indicates strength of a policy relationship even when a bill opposes the objectives. The all-policy list and policy tabs can surface relevant separately assessed proposed amendments as well as current bill text; the displayed document is identified explicitly. The default view excludes records reported failed by LIS; all statuses are selectable, and carryover flags are retained separately.
+The five policy area tabs are multi-label, not mutually exclusive. Relevance indicates strength of a policy relationship even when a bill opposes the objectives. The all-policy list and policy tabs can surface relevant separately assessed proposed amendments as well as current bill text; the displayed document is identified explicitly. The default view excludes records reported failed by LIS; all statuses are selectable, and carryover flags are retained separately.
+
+### Opposition watchlist
+
+A separate, threshold-independent **Opposition watchlist** shows explicit, version-scoped independent opposition and automated rollback leads. The first confirmed entry is the introduced 2027 SB852 (prefiled November 9, 2026), for its RGGI suspension and repeal provisions. A later text version requires re-review. Rules flag explicit RGGI withdrawal/suspension, renewable portfolio standard repeal, and certain clear clean-energy mandate repeals; semantic assessments indicating material opposition to a tracked policy are also candidates when enabled. No party, patron, mere topic mention, or absence of a lead determines a position. Existing law, deleted language and amendment context may affect interpretation; automated matches remain **Review required**. Full-text and proposed-amendment findings are used when the exact documents are available; title/summary leads are separately identified. This screen is intentionally narrow; absence of a flag is not a clearance or endorsement. The independent watchlist is not an organizational advocacy approval.
+
+The watchlist is visible in the dashboard, the CSV and JSON export, and the `opposition_watchlist` SQLite table. New opposition candidates are prioritized for full-text retrieval. The default status filter continues to exclude failed bills; change it to see historical records.
+
+### Review methods
 
 - **Summary fallback**: keyword triage against title and available summary; clearly labeled as unreviewed full text.
 - **Full-text mechanism screen**: examines every extracted passage against each policy's specific mechanisms, requiring a nearby policy anchor. Scores reflect the number of specific mechanism matches and candidate operative clauses. It does not distinguish all unchanged statutory language, proposals, prohibitions or repeals. Direction remains unclear; no alignment score is assigned.
@@ -82,6 +90,6 @@ The SQL artifact adds `text_reviews` and `amendment_scores` tables; the public J
 
 Source columns by feed are enumerated in `tracker.py` and verified at ingestion. Each bill has a stable session plus bill ID, a digest of its available version/summary/amendment metadata, a separate legislative activity digest, and source-specific provenance. For docket rows and subcommittee history, no unreported schedule is inferred. Committee rosters are from the session file, not a historical roll-call roster.
 
-The SQLite backend supports `text_reviews`, `amendment_scores`, `bills`, `sponsors`, `committees`, `subcommittees`, `bill_committees`, `assignments`, `dockets`, `versions`, `amendments`, `history`, `scores`, `changes`, and `feeds`.
+The SQLite backend supports `opposition_watchlist`, `text_reviews`, `amendment_scores`, `bills`, `sponsors`, `committees`, `subcommittees`, `bill_committees`, `assignments`, `dockets`, `versions`, `amendments`, `history`, `scores`, `changes`, and `feeds`.
 
 Public information only. Any individual advocacy approval workflow, reviewer notes, stance or messaging must be stored separately in an access-controlled system, keyed to the exact bill text version. This project is independent research, not an endorsement or authorization to advocate.
