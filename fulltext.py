@@ -140,7 +140,7 @@ def enrich(bills,session,prior,key,cache,limit,semantic_enabled=False):
     # Favor new noncarryovers, high preliminary relevance, and records with amendments; all eventually queued.
     def priority(b):
         p=old.get(b["id"],{})
-        return (not b.get("opposition_priority",False),b["full_text"]["status"]=="Verified current text",b.get("carryover",False),-b.get("preliminary_score",p.get("best_score",0)),b["id"])
+        return (not b.get("opposition_priority",False),not (b["full_text"]["status"]=="Verified current text" and p.get("score_key")!=b.get("score_key")),b["full_text"]["status"]=="Verified current text",b.get("carryover",False),-b.get("preliminary_score",p.get("best_score",0)),b["id"])
     for b in sorted(bills,key=priority):
         if not client or not index: continue
         identifier=b["id"]; entry=index.get(identifier); v=b["full_text"]["id"]; prev=old.get(identifier,{})

@@ -89,12 +89,12 @@ def assess(b, previous, documents):
             if old:
                 amendments.append(old)
         for s in a.get("scores",[]):
-            if s.get("method")=="Semantic full-text assessment" and s["direction"]=="Opposes" and s["score"]>=55:
+            if s.get("method")=="Semantic full-text assessment" and s["score"]>=55 and any(x.get("alignment") is not None and x["alignment"]<0 and x["relevance"]>=3 for x in s.get("objective_assessments",[])):
                 findings.append({"reason":"Potential conflict with a tracked policy: "+s["topic"],
                                  "basis":"Semantic proposed amendment assessment","document":a["id"],
                                  "source":a.get("url",b["url"]),"evidence":"; ".join(s.get("evidence",[])[:1])})
     for s in b["scores"]:
-        if s.get("method")=="Semantic full-text assessment" and s["direction"]=="Opposes" and s["score"]>=55:
+        if s.get("method")=="Semantic full-text assessment" and s["score"]>=55 and any(x.get("alignment") is not None and x["alignment"]<0 and x["relevance"]>=3 for x in s.get("objective_assessments",[])):
             findings.append({"reason":"Potential conflict with a tracked policy: "+s["topic"],
                              "basis":"Semantic current bill assessment","document":v,
                              "source":f.get("official_url",b["url"]),"evidence":"; ".join(s.get("evidence",[])[:1])})

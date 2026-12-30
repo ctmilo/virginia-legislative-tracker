@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "tracker.py"
+      - "assessment.py"
       - "fulltext.py"
       - "opposition.py"
       - "rubric.json"
