@@ -67,6 +67,27 @@ jobs:
           assert db.execute("SELECT COUNT(*) FROM bills").fetchone()[0] > 0
           print("Dashboard and database checks passed.")
           PY
+      - name: Summarize text-review coverage
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          s = json.loads(Path("dist/legislative-data.json").read_text())
+          t = s.get("text_ingestion", {})
+          r = s.get("scoring", {})
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write("## Legislative text review\n\n")
+              for label, value in [
+                  ("Text provider", t.get("status", "Not configured")),
+                  ("Verified current bills", t.get("verified_bills", 0)),
+                  ("Verified amendments", t.get("verified_amendments", 0)),
+                  ("Full-text mechanism screens", r.get("full_text_screened", 0)),
+                  ("Semantic assessments", r.get("semantic_assessed", 0)),
+                  ("Provider requests this run", t.get("calls", 0)),
+                  ("Provider or extraction errors", t.get("errors", 0)),
+              ]:
+                  out.write(f"- **{label}:** {value}\n")
+          PY
       - name: Upload browser dashboard and derived exports
         uses: actions/upload-artifact@v4
         with:
