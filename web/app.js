@@ -190,6 +190,8 @@ function renderHealth(){
 function init(){
   if(!data||!Array.isArray(data.bills)){$("alert").hidden=false;$("alert").textContent="No successful data snapshot is available. Run the ingestion workflow.";return}
   $("session").textContent=data.session.slice(0,4)+" Regular Session";$("stamp").textContent="Data as of "+new Date(data.updated_at).toLocaleString();
+  const ai=data.scoring||{};
+  if(ai.semantic_status){$("ai-status").hidden=false;const n=ai.semantic_assessed||0,m=ai.semantic_amendments||0;$("ai-status").textContent="AI review: "+ai.semantic_status+" · "+number(n)+" bills, "+number(m)+" amendments substantively assessed · "+number(ai.semantic_day_calls)+"/"+number(ai.semantic_daily_cap)+" requests today";}
   const high=data.bills.filter(b=>Math.max(b.best_score,b.amendment_best_score||0)>=70).length;const changed=data.bills.filter(b=>!["Baseline","Unchanged"].includes(b.change)).length;
   const amended=data.bills.filter(b=>b.amendments.length).length;
   $("summary").append(metric("Bills & resolutions",data.bills.length,data.coverage.carryovers+" LIS carryover flags"),metric("High relevance ≥70",high,"All five policy areas"),metric("Changed since last pull",changed,"New text or legislative activity"),metric("Bills with amendments",amended,data.coverage.amendment_ids+" amendment IDs"),metric("Full text verified",data.text_ingestion?.verified_bills||0,(data.text_ingestion?.verified_amendments||0)+" verified amendments"));

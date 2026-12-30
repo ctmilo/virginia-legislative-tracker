@@ -24,3 +24,5 @@ footer{max-width:1530px;margin:auto;border-top:1px solid var(--line);padding:18p
 .objective-table th,.objective-table td { vertical-align:top; padding:10px; white-space:normal; }
 .objective-table th:nth-child(2),.objective-table td:nth-child(2) { white-space:nowrap; width:66px; text-align:right; }
 #rubric-list { display:grid; gap:16px; margin-top:16px; }
+
+.ai-status { padding:8px 12px; margin:10px 0; background:#e6f1f0; color:#22544f; border-radius:5px; font-size:.88rem; }

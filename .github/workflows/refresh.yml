@@ -11,6 +11,7 @@ on:
     paths:
       - "tracker.py"
       - "assessment.py"
+      - "semantic.py"
       - "fulltext.py"
       - "opposition.py"
       - "rubric.json"
@@ -35,9 +36,10 @@ jobs:
       LIS_SESSION: "20271"
       LEGISCAN_API_KEY: ${{ secrets.LEGISCAN_API_KEY }}
       TEXT_LIMIT: ${{ vars.TEXT_LIMIT || '250' }}
-      OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+      OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-5.4-mini-2026-03-17' }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      SEMANTIC_LIMIT: ${{ vars.SEMANTIC_LIMIT || '0' }}
+      SEMANTIC_LIMIT: ${{ vars.SEMANTIC_LIMIT || '12' }}
+      SEMANTIC_MONTH_LIMIT: ${{ vars.SEMANTIC_MONTH_LIMIT || '200' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,7 +59,7 @@ jobs:
       - name: Run tests
         run: python -m unittest discover -s tests -v
       - name: Pull LIS feeds and build dashboard
-        run: python tracker.py --session "$LIS_SESSION" --text-limit "$TEXT_LIMIT" --semantic-limit "$SEMANTIC_LIMIT"
+        run: python tracker.py --session "$LIS_SESSION" --text-limit "$TEXT_LIMIT" --semantic-limit "$SEMANTIC_LIMIT" --semantic-month-limit "$SEMANTIC_MONTH_LIMIT"
       - name: Validate publication files and database integrity
         run: |
           python - <<'PY'
@@ -85,6 +87,15 @@ jobs:
                   ("Verified amendments", t.get("verified_amendments", 0)),
                   ("Full-text mechanism screens", r.get("full_text_screened", 0)),
                   ("Semantic assessments", r.get("semantic_assessed", 0)),
+                  ("Semantic amendment assessments", r.get("semantic_amendments", 0)),
+                  ("AI review status", r.get("semantic_status", "Not configured")),
+                  ("AI model", r.get("semantic_model", "Not configured")),
+                  ("AI document requests today", r.get("semantic_day_calls", 0)),
+                  ("AI document requests this month", r.get("semantic_month_calls", 0)),
+                  ("AI review attempts this run", r.get("semantic_attempts", 0)),
+                  ("AI review errors this run", r.get("semantic_errors", 0)),
+                  ("Input tokens on valid reviews", r.get("semantic_input_tokens", 0)),
+                  ("Output tokens on valid reviews", r.get("semantic_output_tokens", 0)),
                   ("Confirmed opposition", r.get("confirmed_opposition", 0)),
                   ("Opposition review required", r.get("opposition_review_required", 0)),
                   ("Provider requests this run", t.get("calls", 0)),
