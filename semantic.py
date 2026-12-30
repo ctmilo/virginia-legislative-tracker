@@ -31,3 +31,38 @@ def candidate(scores, opposition_priority=False, status=""):
 def pending(scores, opposition_priority=False, status=""):
     return candidate(scores,opposition_priority,status) and not (
         scores and all(s.get("method")=="Semantic full-text assessment" for s in scores))
+
+# Only copy documented, nonsecret diagnostic labels. Never read or print
+# error.message, request headers, or arbitrary strings from the API.
+_SAFE_CODES = frozenset({
+    "invalid_api_key","insufficient_quota","rate_limit_exceeded",
+    "model_not_found","unsupported_parameter","unsupported_value",
+    "invalid_request_error","invalid_json","invalid_value",
+    "context_length_exceeded","billing_hard_limit_reached",
+    "account_deactivated","organization_deactivated","project_not_found",
+    "permission_denied","authentication_error","access_terminated",
+    "invalid_model","invalid_parameter","missing_required_parameter",
+})
+_SAFE_TYPES = frozenset({
+    "invalid_request_error","insufficient_quota","authentication_error",
+    "permission_error","rate_limit_error","server_error","invalid_api_key",
+})
+_SAFE_PARAMS = frozenset({
+    "model","reasoning_effort","max_completion_tokens","response_format",
+    "store","messages","temperature","max_tokens",
+})
+
+def http_diagnostic(error):
+    """Return only HTTP status and known non-sensitive API labels."""
+    import json
+    parts=[f"HTTP {int(error.code)}"]
+    try:
+        obj=json.loads(error.read(65536))
+        item=obj.get("error",{})
+        for label,allowed in (("code",_SAFE_CODES),("type",_SAFE_TYPES),("param",_SAFE_PARAMS)):
+            value=item.get(label)
+            if isinstance(value,str) and value in allowed:
+                parts.append(f"{label}={value}")
+    except (ValueError,TypeError,AttributeError,OSError):
+        pass
+    return " · ".join(parts)

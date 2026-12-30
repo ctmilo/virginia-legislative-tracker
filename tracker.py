@@ -290,9 +290,12 @@ def score_bills(bills,prior,rubric,limit,documents=None,monthly_limit=semantic.D
             target["scores"],usage=semantic_score(b,rubric,model,key,text,basis,kind)
             input_tokens+=usage["input_tokens"];output_tokens+=usage["output_tokens"]
         except Exception as e:
-            failures+=1;print(f"Semantic review failed for {b['id']} {basis}: {type(e).__name__}; retaining provisional score",file=sys.stderr)
+            failures+=1
+            diagnostic=semantic.http_diagnostic(e) if isinstance(e,HTTPError) else type(e).__name__
+            print(f"Semantic review failed for {b['id']} {basis}: {diagnostic}; retaining provisional score",file=sys.stderr)
+            allowance["semantic_last_error"]=diagnostic
             if isinstance(e,HTTPError) and e.code in (400,401,403,404,429):
-                allowance["semantic_status"]="API configuration, permission or quota issue — retry after correction"
+                allowance["semantic_status"]="API configuration, permission or quota issue — "+diagnostic
                 break
     allowance["semantic_day_calls"]+=calls;allowance["semantic_month_calls"]+=calls
     allowance["semantic_remaining"]-=calls

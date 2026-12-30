@@ -72,6 +72,16 @@ class SemanticTests(unittest.TestCase):
             self.assertEqual(s2["semantic_attempts"],0)
             self.assertEqual(call.call_count,1)
 
+    def test_http_error_is_safe_and_specific(self):
+        detail={"error":{"type":"insufficient_quota","code":"insufficient_quota","param":None,"message":"Private API credential sk-test-sensitive"}}
+        err=HTTPError("https://api.openai.com/v1/chat/completions",429,"Too Many Requests",{},io.BytesIO(json.dumps(detail).encode()))
+        diagnostic=semantic.http_diagnostic(err)
+        self.assertIn("HTTP 429",diagnostic)
+        self.assertIn("code=insufficient_quota",diagnostic)
+        self.assertNotIn("sk-test-sensitive",diagnostic)
+        err=HTTPError("https://api.openai.com/v1/chat/completions",400,"Bad Request",{},io.BytesIO(json.dumps({"error":{"code":"random-credential","param":"other","message":"sensitive"}}).encode()))
+        self.assertEqual(semantic.http_diagnostic(err),"HTTP 400")
+
     def test_auth_error_stops_repeated_calls(self):
         b,docs=bill_and_docs();b2=copy.deepcopy(b);b2["id"]="HB43";docs[("HB43","HB42")]=docs[("HB42","HB42")]
         err=HTTPError("https://api.openai.com/v1/chat/completions",401,"Unauthorized",{},None)
