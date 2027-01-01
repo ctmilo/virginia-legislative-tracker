@@ -45,10 +45,11 @@ class ObjectiveTests(unittest.TestCase):
             assessment.resolve_evidence(bad,passages)
 
     def test_response_structure_requires_all_objectives(self):
-        schema=assessment.response_schema(RUBRIC)
+        schema=assessment.response_schema(RUBRIC,[{"id":"P0001","text":"first"},{"id":"P0002","text":"second"}])
         expected={t["id"]:{c["id"] for c in t["criteria"]} for t in RUBRIC["topics"]}
         topics=schema["properties"]["scores"]["properties"]
         self.assertEqual(set(topics),set(expected))
+        self.assertEqual(schema["$defs"]["objective"]["properties"]["evidence"]["items"]["enum"],["P0001","P0002"])
         for tid,obj in topics.items():
             self.assertEqual(set(obj["required"]),expected[tid])
             self.assertFalse(obj["additionalProperties"])

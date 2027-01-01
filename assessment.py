@@ -54,18 +54,22 @@ def resolve_evidence(rows,passages):
             objective["evidence"]=[index[x] for x in dict.fromkeys(ids)]
     return rows
 
-def response_schema(rubric):
+def response_schema(rubric, passages):
     """Require exactly one result for every rubric objective, without repeating IDs."""
     def obj(properties):
         return {"type":"object","properties":properties,"required":list(properties),"additionalProperties":False}
+    ids=[p["id"] for p in passages]
+    if not ids or len(ids)>900: raise ValidationError("Source passage count outside schema limits")
     objective=obj({
         "relevance":{"type":"integer","enum":[0,1,2,3,4]},
         "alignment":{"type":["integer","null"],"enum":[-4,-3,-2,-1,0,1,2,3,4,None]},
         "confidence":{"type":"integer","enum":[0,1,2,3,4]},
-        "evidence":{"type":"array","items":{"type":"string"}},
+        "evidence":{"type":"array","items":{"type":"string","enum":ids},"maxItems":3},
         "rationale":{"type":"string"},
     })
-    return obj({"scores":obj({t["id"]:obj({c["id"]:objective for c in t["criteria"]}) for t in rubric["topics"]})})
+    schema=obj({"scores":obj({t["id"]:obj({c["id"]:{"$ref":"#/$defs/objective"} for c in t["criteria"]}) for t in rubric["topics"]})})
+    schema["$defs"]={"objective":objective}
+    return schema
 
 def unpack_response(payload,rubric):
     expected={t["id"]:{c["id"] for c in t["criteria"]} for t in rubric["topics"]}

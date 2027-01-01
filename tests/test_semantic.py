@@ -51,6 +51,7 @@ class SemanticTests(unittest.TestCase):
         self.assertEqual(body["max_completion_tokens"],6500)
         self.assertEqual(body["response_format"]["type"],"json_schema")
         self.assertTrue(body["response_format"]["json_schema"]["strict"])
+        self.assertEqual(body["response_format"]["json_schema"]["schema"]["$defs"]["objective"]["properties"]["evidence"]["items"]["enum"],["P0001"])
         self.assertFalse(body["store"])
         self.assertEqual(json.loads(body["messages"][1]["content"])["document_passages"],[{"id":"P0001","text":text}])
         self.assertEqual(usage["input_tokens"],3000)
