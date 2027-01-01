@@ -20,27 +20,69 @@ def validate_rubric(rubric):
 def flatten(text):
     return re.sub(r"\s+", " ", text).strip()
 
+class ValidationError(ValueError):
+    """Safe, local error label; no untrusted model-generated text."""
+    def __init__(self,reason,topic="",objective=""):
+        self.reason=reason; self.topic=topic; self.objective=objective
+        super().__init__(" / ".join(x for x in (reason,topic,objective) if x))
+
+def response_schema(rubric):
+    """Require exactly one result for every rubric objective, without repeating IDs."""
+    def obj(properties):
+        return {"type":"object","properties":properties,"required":list(properties),"additionalProperties":False}
+    objective=obj({
+        "relevance":{"type":"integer","enum":[0,1,2,3,4]},
+        "alignment":{"type":["integer","null"],"enum":[-4,-3,-2,-1,0,1,2,3,4,None]},
+        "confidence":{"type":"integer","enum":[0,1,2,3,4]},
+        "evidence":{"type":"array","items":{"type":"string"}},
+        "rationale":{"type":"string"},
+    })
+    return obj({"scores":obj({t["id"]:obj({c["id"]:objective for c in t["criteria"]}) for t in rubric["topics"]})})
+
+def unpack_response(payload,rubric):
+    expected={t["id"]:{c["id"] for c in t["criteria"]} for t in rubric["topics"]}
+    if not isinstance(payload,dict) or set(payload)!={"scores"} or not isinstance(payload.get("scores"),dict) or set(payload["scores"])!=set(expected):
+        raise ValidationError("Missing or unexpected topics")
+    result=[]
+    for topic,criteria in expected.items():
+        rows=payload["scores"][topic]
+        if not isinstance(rows,dict) or set(rows)!=criteria:
+            raise ValidationError("Missing or unexpected objectives",topic)
+        output=[]
+        for oid,item in rows.items():
+            if not isinstance(item,dict) or set(item)!={"relevance","alignment","confidence","evidence","rationale"}:
+                raise ValidationError("Unexpected objective structure",topic,oid)
+            output.append({"id":oid,**item})
+        result.append({"topic":topic,"objectives":output})
+    return result
+
 def validate_results(raw, rubric, text, basis):
     expected = {t["id"]: t for t in rubric["topics"]}
     if not isinstance(raw,list) or len(raw) != len(expected) or {x["topic"] for x in raw} != set(expected):
-        raise ValueError("Missing/duplicate topics")
+        raise ValidationError("Missing or duplicate topics")
     result=[]
     for topic in raw:
         definitions = {c["id"]: c for c in expected[topic["topic"]]["criteria"]}
         rows = topic["objectives"]
         if not isinstance(rows,list) or len(rows) != len(definitions) or {x["id"] for x in rows} != set(definitions):
-            raise ValueError("Missing/duplicate objectives")
+            raise ValidationError("Missing or duplicate objectives",topic["topic"])
         reviewed=[]
         for row in rows:
             criterion=definitions[row["id"]]
             r,a,c=row["relevance"],row["alignment"],row["confidence"]
             evidence=row["evidence"]
             if type(r) is not int or not 0<=r<=4 or type(c) is not int or not 0<=c<=4:
-                raise ValueError("Invalid relevance/confidence")
+                raise ValidationError("Invalid relevance or confidence",topic["topic"],row["id"])
             if a is not None and (type(a) is not int or not -4<=a<=4):
-                raise ValueError("Invalid alignment")
-            if not isinstance(evidence,list) or len(evidence)>3 or any(not isinstance(q,str) or not q or len(q)>1000 or q not in text for q in evidence) or (r and not evidence):
-                raise ValueError("Unsupported evidence")
+                raise ValidationError("Invalid alignment",topic["topic"],row["id"])
+            if not isinstance(evidence,list) or len(evidence)>3 or any(not isinstance(q,str) or not q.strip() or len(q)>1000 for q in evidence) or (r and not evidence):
+                raise ValidationError("Missing or malformed evidence",topic["topic"],row["id"])
+            # The entire document has already been whitespace-normalized. Permit
+            # only whitespace equivalence; every published quote still appears
+            # literally in that exact normalized source. No fuzzy matching.
+            evidence=[flatten(q) for q in evidence]
+            if any(q not in text for q in evidence):
+                raise ValidationError("Evidence not found in source",topic["topic"],row["id"])
             # Incidental mentions are not addressed. Ambiguous markup, missing base bill
             # context, or otherwise weak evidence must not become a directional score.
             if r<3 or c<2: a=None
@@ -65,3 +107,4 @@ def aggregate(topic,rows,basis):
         "criteria_matches":[{"criterion":x["id"],"name":x["name"],"weight":x["weight"]} for x in material],
         "evidence":list(dict.fromkeys(q for x in material for q in x["evidence"]))[:6],
         "matched_terms":[],"caveat":"Alignment is conditional on the objectives materially addressed; coverage is independent of direction. Confidence is an ordinal evidence rating, not a probability. Proposed amendments are not assumed adopted."}
+

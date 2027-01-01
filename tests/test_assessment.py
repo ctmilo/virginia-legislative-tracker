@@ -32,6 +32,17 @@ class ObjectiveTests(unittest.TestCase):
         s=assessment.aggregate("data-centers",[objective("a",14,1,None),objective("b",86,0,None)],"HB42")
         self.assertIsNone(s["alignment"]); self.assertEqual(s["coverage"],0)
 
+    def test_response_structure_requires_all_objectives(self):
+        schema=assessment.response_schema(RUBRIC)
+        expected={t["id"]:{c["id"] for c in t["criteria"]} for t in RUBRIC["topics"]}
+        topics=schema["properties"]["scores"]["properties"]
+        self.assertEqual(set(topics),set(expected))
+        for tid,obj in topics.items():
+            self.assertEqual(set(obj["required"]),expected[tid])
+            self.assertFalse(obj["additionalProperties"])
+        with self.assertRaises(assessment.ValidationError):
+            assessment.unpack_response({"scores":{}},RUBRIC)
+
     def test_validation_exact_evidence_and_weak_confidence(self):
         raw=[{"topic":t["id"],"objectives":[{"id":c["id"],"relevance":0,"alignment":None,"confidence":0,"evidence":[],"rationale":""} for c in t["criteria"]]} for t in RUBRIC["topics"]]
         x=raw[0]["objectives"][0]
@@ -41,7 +52,7 @@ class ObjectiveTests(unittest.TestCase):
         x.update(confidence=4)
         self.assertEqual(assessment.validate_results(raw,RUBRIC,"The customer shall pay.","HB42")[0]["alignment"],100)
         x.update(evidence=["Invented quotation."])
-        with self.assertRaises(ValueError): assessment.validate_results(raw,RUBRIC,"The customer shall pay.","HB42")
+        with self.assertRaisesRegex(assessment.ValidationError,"Evidence not found in source"): assessment.validate_results(raw,RUBRIC,"The customer shall pay.","HB42")
 
     def test_rule_screen_never_claims_alignment_or_coverage(self):
         scores=tracker.screen_document("A data center shall pay its incremental cost.",RUBRIC,"HB42")
@@ -65,3 +76,4 @@ class ObjectiveTests(unittest.TestCase):
         self.assertEqual(max(b["amendment_reviews"][0]["scores"],key=lambda s:s["score"])["topic"],"data-centers")
 
 if __name__=="__main__": unittest.main()
+

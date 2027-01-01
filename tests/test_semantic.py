@@ -44,11 +44,13 @@ class SemanticTests(unittest.TestCase):
     def test_api_request_and_reply_validation(self):
         b,docs=bill_and_docs();text=docs[("HB42","HB42")]
         raw=response(text)
-        payload={"model":semantic.DEFAULT_MODEL,"choices":[{"finish_reason":"stop","message":{"content":json.dumps({"scores":raw})}}],"usage":{"prompt_tokens":3000,"completion_tokens":1000}}
+        payload={"model":semantic.DEFAULT_MODEL,"choices":[{"finish_reason":"stop","message":{"content":json.dumps({"scores":{t["topic"]:{row["id"]:{k:v for k,v in row.items() if k!="id"} for row in t["objectives"]} for t in raw}})}}],"usage":{"prompt_tokens":3000,"completion_tokens":1000}}
         with patch.object(tracker,"urlopen",return_value=io.BytesIO(json.dumps(payload).encode())) as mock:
             scores,usage=tracker.semantic_score(b,RUBRIC,semantic.DEFAULT_MODEL,"fake-test-key",text,"HB42")
         req=mock.call_args.args[0];body=json.loads(req.data)
         self.assertEqual(body["max_completion_tokens"],6500)
+        self.assertEqual(body["response_format"]["type"],"json_schema")
+        self.assertTrue(body["response_format"]["json_schema"]["strict"])
         self.assertFalse(body["store"])
         self.assertEqual(json.loads(body["messages"][1]["content"])["full_document"],text)
         self.assertEqual(usage["input_tokens"],3000)
@@ -105,3 +107,4 @@ class SemanticTests(unittest.TestCase):
         self.assertIn("quota issue",s["semantic_status"])
 
 if __name__=="__main__": unittest.main()
+
