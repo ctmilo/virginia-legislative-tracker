@@ -82,6 +82,19 @@ class SemanticTests(unittest.TestCase):
         err=HTTPError("https://api.openai.com/v1/chat/completions",400,"Bad Request",{},io.BytesIO(json.dumps({"error":{"code":"random-credential","param":"other","message":"sensitive"}}).encode()))
         self.assertEqual(semantic.http_diagnostic(err),"HTTP 400")
 
+    def test_credit_exhaustion_stops_queue_with_safe_status(self):
+        b,docs=bill_and_docs()
+        b2=copy.deepcopy(b); b2["id"]="HB43"
+        docs[("HB43","HB42")]=docs[("HB42","HB42")]
+        detail={"error":{"type":"insufficient_quota","code":"credit_balance_exhausted","message":"Do not publish this error message"}}
+        err=HTTPError("https://api.openai.com/v1/chat/completions",429,"Too Many Requests",{},io.BytesIO(json.dumps(detail).encode()))
+        with patch.dict(os.environ,{"OPENAI_API_KEY":"fake-test-key"}),patch.object(tracker,"semantic_score",side_effect=err) as mock:
+            result=tracker.score_bills([b,b2],{},RUBRIC,12,docs)
+        self.assertEqual(mock.call_count,1)
+        self.assertEqual(result["semantic_errors"],1)
+        self.assertIn("code=credit_balance_exhausted",result["semantic_status"])
+        self.assertNotIn("Do not publish",result["semantic_status"])
+
     def test_auth_error_stops_repeated_calls(self):
         b,docs=bill_and_docs();b2=copy.deepcopy(b);b2["id"]="HB43";docs[("HB43","HB42")]=docs[("HB42","HB42")]
         err=HTTPError("https://api.openai.com/v1/chat/completions",401,"Unauthorized",{},None)
