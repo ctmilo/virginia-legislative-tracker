@@ -38,7 +38,7 @@ jobs:
       TEXT_LIMIT: ${{ vars.TEXT_LIMIT || '250' }}
       OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-5.4-mini-2026-03-17' }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      SEMANTIC_LIMIT: ${{ vars.SEMANTIC_LIMIT || '12' }}
+      SEMANTIC_LIMIT: ${{ vars.SEMANTIC_LIMIT || '30' }}
       SEMANTIC_MONTH_LIMIT: ${{ vars.SEMANTIC_MONTH_LIMIT || '200' }}
     steps:
       - uses: actions/checkout@v4

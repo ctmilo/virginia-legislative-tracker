@@ -3,7 +3,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 DEFAULT_MODEL = "gpt-5.4-mini-2026-03-17"
-DEFAULT_DAY_CAP = 12
+DEFAULT_DAY_CAP = 30
 DEFAULT_MONTH_CAP = 200
 MAX_DOCUMENT_CHARS = 160000
 MAX_COMPLETION_TOKENS = 6500
