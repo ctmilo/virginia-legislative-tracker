@@ -32,6 +32,18 @@ class ObjectiveTests(unittest.TestCase):
         s=assessment.aggregate("data-centers",[objective("a",14,1,None),objective("b",86,0,None)],"HB42")
         self.assertIsNone(s["alignment"]); self.assertEqual(s["coverage"],0)
 
+    def test_source_passages_resolve_without_generated_quotations(self):
+        source=" ".join(["A statute contains a real provision."]*80)
+        passages=assessment.document_passages(source)
+        self.assertEqual(" ".join(x["text"] for x in passages),source)
+        self.assertTrue(all(len(x["text"])<=600 for x in passages))
+        raw=[{"topic":"data-centers","objectives":[{"id":"cost","relevance":4,"evidence":["P0002"]}]}]
+        resolved=assessment.resolve_evidence(raw,passages)
+        self.assertEqual(resolved[0]["objectives"][0]["evidence"],[passages[1]["text"]])
+        bad=[{"topic":"data-centers","objectives":[{"id":"cost","relevance":4,"evidence":["P9999"]}]}]
+        with self.assertRaisesRegex(assessment.ValidationError,"Invalid evidence passage ID"):
+            assessment.resolve_evidence(bad,passages)
+
     def test_response_structure_requires_all_objectives(self):
         schema=assessment.response_schema(RUBRIC)
         expected={t["id"]:{c["id"] for c in t["criteria"]} for t in RUBRIC["topics"]}
@@ -76,4 +88,5 @@ class ObjectiveTests(unittest.TestCase):
         self.assertEqual(max(b["amendment_reviews"][0]["scores"],key=lambda s:s["score"])["topic"],"data-centers")
 
 if __name__=="__main__": unittest.main()
+
 

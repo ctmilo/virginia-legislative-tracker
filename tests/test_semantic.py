@@ -52,7 +52,7 @@ class SemanticTests(unittest.TestCase):
         self.assertEqual(body["response_format"]["type"],"json_schema")
         self.assertTrue(body["response_format"]["json_schema"]["strict"])
         self.assertFalse(body["store"])
-        self.assertEqual(json.loads(body["messages"][1]["content"])["full_document"],text)
+        self.assertEqual(json.loads(body["messages"][1]["content"])["document_passages"],[{"id":"P0001","text":text}])
         self.assertEqual(usage["input_tokens"],3000)
         self.assertTrue(all(s["method"]==assessment.METHOD for s in scores))
 
@@ -107,4 +107,5 @@ class SemanticTests(unittest.TestCase):
         self.assertIn("quota issue",s["semantic_status"])
 
 if __name__=="__main__": unittest.main()
+
 

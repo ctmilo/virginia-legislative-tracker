@@ -26,6 +26,34 @@ class ValidationError(ValueError):
         self.reason=reason; self.topic=topic; self.objective=objective
         super().__init__(" / ".join(x for x in (reason,topic,objective) if x))
 
+def document_passages(text, max_chars=600):
+    """Provide the complete normalized source in ordered, addressable excerpts."""
+    text=flatten(text)
+    passages=[]; start=0
+    while start<len(text):
+        end=min(len(text),start+max_chars)
+        if end<len(text):
+            boundary=text.rfind(" ",start+max_chars//2,end+1)
+            if boundary>start: end=boundary
+        excerpt=text[start:end]
+        passages.append({"id":f"P{len(passages)+1:04d}","text":excerpt})
+        start=end
+        while start<len(text) and text[start]==" ": start+=1
+    return passages
+
+def resolve_evidence(rows,passages):
+    """Resolve model citations to verbatim source text, never generated quotations."""
+    index={p["id"]:p["text"] for p in passages}
+    for topic in rows:
+        for objective in topic["objectives"]:
+            ids=objective["evidence"]
+            if not isinstance(ids,list) or len(ids)>3 or any(not isinstance(x,str) or x not in index for x in ids):
+                raise ValidationError("Invalid evidence passage ID",topic["topic"],objective["id"])
+            if objective["relevance"] and not ids:
+                raise ValidationError("Missing evidence passage ID",topic["topic"],objective["id"])
+            objective["evidence"]=[index[x] for x in dict.fromkeys(ids)]
+    return rows
+
 def response_schema(rubric):
     """Require exactly one result for every rubric objective, without repeating IDs."""
     def obj(properties):
@@ -107,4 +135,5 @@ def aggregate(topic,rows,basis):
         "criteria_matches":[{"criterion":x["id"],"name":x["name"],"weight":x["weight"]} for x in material],
         "evidence":list(dict.fromkeys(q for x in material for q in x["evidence"]))[:6],
         "matched_terms":[],"caveat":"Alignment is conditional on the objectives materially addressed; coverage is independent of direction. Confidence is an ordinal evidence rating, not a probability. Proposed amendments are not assumed adopted."}
+
 
