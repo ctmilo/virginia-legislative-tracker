@@ -42,6 +42,9 @@ _SAFE_CODES = frozenset({
     "account_deactivated","organization_deactivated","project_not_found",
     "permission_denied","authentication_error","access_terminated",
     "invalid_model","invalid_parameter","missing_required_parameter",
+    "billing_not_active","credit_balance_exhausted","api_key_spend_limit_exceeded",
+    "project_spend_limit_exceeded","organization_spend_limit_exceeded",
+    "organization_usage_limit_exceeded","slow_down","flex_unavailable",
 })
 _SAFE_TYPES = frozenset({
     "invalid_request_error","insufficient_quota","authentication_error",
