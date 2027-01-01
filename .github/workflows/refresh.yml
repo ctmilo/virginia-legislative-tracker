@@ -107,6 +107,8 @@ jobs:
                   ("Provider or extraction errors", t.get("errors", 0)),
               ]:
                   out.write(f"- **{label}:** {value}\n")
+              if "credit_balance_exhausted" in r.get("semantic_last_error", ""):
+                  out.write("\n**AI review paused:** Check the available balance of the API organization that owns the configured key at [API billing](https://platform.openai.com/settings/organization/billing/overview). The legislative refresh itself remains available.\n")
           PY
       - name: Upload browser dashboard and derived exports
         uses: actions/upload-artifact@v4
